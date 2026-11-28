@@ -55,18 +55,26 @@ services:
     environment:
       DOTNET_DASHBOARD_UNSECURED_ALLOW_ANONYMOUS: "true"
 
+  otel-archive-init:
+    image: busybox:1.37.0
+    user: "0:0"
+    volumes:
+      - otel-archive:/archive
+    command: ["chown", "-R", "10001:10001", "/archive"]
+
   otel-collector:
     image: otel/opentelemetry-collector-contrib:0.166.0
     command: ["--config=/etc/otelcol/config.yaml"]
-    user: "0:0"
+    user: "10001:10001"
     volumes:
       - ./otelcol/config.yaml:/etc/otelcol/config.yaml:ro
       - otel-archive:/archive
     ports:
       - "127.0.0.1:4317:4317"
-      - "127.0.0.1:4318:4318"
       - "127.0.0.1:13133:13133"
     depends_on:
+      otel-archive-init:
+        condition: service_completed_successfully
       aspire:
         condition: service_started
 
