@@ -135,8 +135,8 @@ placeholder:
 The overlay overrides the base `appsettings.json` baked into the image; `Librarian:Root` is
 `/data` in both examples — the mount in step 5. The `Auth:Access` side incomplete → the Api
 refuses to start (open is not an option); `CertsUrl` stays unset unless the default
-`https://<team>/cdn-cgi/access/certs` needs overriding. The Api writes its own rows (asks,
-spans) over `Postgres`; the library is written by Ingest alone; the reader sees only
+`https://<team>/cdn-cgi/access/certs` needs overriding. The Api writes its own rows (asks)
+over `Postgres`; the library is written by Ingest alone; the reader sees only
 `documents, fields, sections` — the database enforces it.
 
 ### 5. Both hosts up
@@ -167,7 +167,8 @@ The otel-collector runs in the target's compose as well, shaped as in
 [`infra/compose.yaml`](../infra/compose.yaml): OTLP port published `127.0.0.1` only — ingest is
 unauthenticated, so `Otel:Endpoint` is always the collector's loopback address in this pattern.
 Its archive volume keeps 30 days of spans and logs, prompts and tool arguments included — kept on
-purpose, they feed future evals. Treat the volume as confidential: root-only under the runtime's
+purpose, they feed future evals, and it is also where an ask's trace is found: the trace is
+searchable by the `librarian.ask_id` attribute on its root span. Treat the volume as confidential: root-only under the runtime's
 volume directory, inside the host's encrypted backup, `docker volume rm` on decommission.
 
 The Ingest host applies the migrations on its first start, as the `librarian` login, so the

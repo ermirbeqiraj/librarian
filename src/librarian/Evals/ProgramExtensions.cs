@@ -1,5 +1,4 @@
 using Adapters;
-using Adapters.Postgres;
 using Application.Handlers.Ask;
 using Application.Handlers.Ingest;
 using Application.Handlers.Retrieve;
@@ -53,7 +52,6 @@ public static class ProgramExtensions
             .ConfigureResource(resource => resource.AddService(serviceName))
             .WithTracing(tracing => tracing
                 .AddSource("Microsoft.Agents.AI", "Microsoft.Extensions.AI", AskTrace.SourceName)
-                .AddProcessor(_ => new AskSpanProcessor(connectionString))
                 .AddOtlpExporter(exporter => exporter.Endpoint = endpoint))
             .WithLogging(logging => logging
                 .AddOtlpExporter(exporter => exporter.Endpoint = endpoint));
