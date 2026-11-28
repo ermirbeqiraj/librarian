@@ -48,14 +48,27 @@ services:
       retries: 30
 
   aspire:
-    # The live trace view: the evals (and any host app) OTLP-export to the
-    # published 18889, the UI answers on 18888. Read-only, nothing persists.
     image: mcr.microsoft.com/dotnet/aspire-dashboard
     ports:
       - "127.0.0.1:18888:18888"
       - "127.0.0.1:18889:18889"
     environment:
       DOTNET_DASHBOARD_UNSECURED_ALLOW_ANONYMOUS: "true"
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.166.0
+    command: ["--config=/etc/otelcol/config.yaml"]
+    user: "0:0"
+    volumes:
+      - ./otelcol/config.yaml:/etc/otelcol/config.yaml:ro
+      - otel-archive:/archive
+    ports:
+      - "127.0.0.1:4317:4317"
+      - "127.0.0.1:4318:4318"
+      - "127.0.0.1:13133:13133"
+    depends_on:
+      aspire:
+        condition: service_started
 
   ingest:
     build:
@@ -79,6 +92,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      otel-collector:
+        condition: service_started
     # No HTTP endpoint: the health is its log tick; a restart re-scans the inbox.
     restart: unless-stopped
 
@@ -90,6 +105,7 @@ services:
     command: ["Api.dll"]
     environment:
       ASPNETCORE_ENVIRONMENT: Development
+      Otel__Endpoint: http://otel-collector:4317
     ports:
       - "127.0.0.1:5080:5080"
     volumes:
@@ -103,6 +119,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      otel-collector:
+        condition: service_started
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:5080/health"]
       interval: 5s
@@ -113,3 +131,4 @@ services:
 volumes:
   pgdata:
   hf-models:
+  otel-archive:

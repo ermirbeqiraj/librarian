@@ -15,3 +15,7 @@ src/tests/**/obj/
 # Development environment. Never in Git, and the .dockerignore keeps it out of the image too —
 # a published app carries appsettings.json only; every machine difference rides the environment.
 appsettings.Development.json
+
+# Per-machine task notes. The repo is public and the plan lives on the private side (AGENTS.md),
+# so this directory exists locally but is never committed.
+/tasks/

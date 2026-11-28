@@ -1,6 +1,8 @@
 using Adapters;
 using Application.Handlers.Ingest;
 using Application.Handlers.Store;
+using OpenTelemetry.Logs;
+using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
 
 namespace Ingest;
@@ -10,7 +12,7 @@ public static class ProgramExtensions
     public static IServiceCollection AddIngestServices(this IServiceCollection services, IConfiguration configuration)
     {
         AddOptions(services, configuration);
-        AddTracing(services);
+        AddOtel(services, configuration);
         return services;
     }
 
@@ -44,11 +46,20 @@ public static class ProgramExtensions
         return services.AddPostgres(connectionString);
     }
 
-    private static IServiceCollection AddTracing(this IServiceCollection services)
+    private static IServiceCollection AddOtel(this IServiceCollection services, IConfiguration configuration)
     {
-        services.AddOpenTelemetry().WithTracing(tracing => tracing
-            .AddSource("Microsoft.Agents.AI", "Microsoft.Extensions.AI")
-            .AddConsoleExporter());
+        var endpoint = new Uri(configuration["Otel:Endpoint"]
+            ?? throw new InvalidOperationException("Otel:Endpoint is not set."));
+        var serviceName = configuration["Otel:ServiceName"]
+            ?? throw new InvalidOperationException("Otel:ServiceName is not set.");
+        services.AddOpenTelemetry()
+            .ConfigureResource(resource => resource.AddService(serviceName))
+            .WithTracing(tracing => tracing
+                .AddSource("Microsoft.Agents.AI", "Microsoft.Extensions.AI")
+                .AddConsoleExporter()
+                .AddOtlpExporter(exporter => exporter.Endpoint = endpoint))
+            .WithLogging(logging => logging
+                .AddOtlpExporter(exporter => exporter.Endpoint = endpoint));
         return services;
     }
 }

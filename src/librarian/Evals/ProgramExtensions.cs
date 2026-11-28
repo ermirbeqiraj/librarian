@@ -7,6 +7,7 @@ using Application.Handlers.Store;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+using OpenTelemetry.Logs;
 using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
 
@@ -44,17 +45,18 @@ public static class ProgramExtensions
         services.AddQueryRefiner();
         services.AddLibrarianAsk(mistral, ask, readerConnectionString);
         services.AddAskHandler();
+        var endpoint = new Uri(configuration["Otel:Endpoint"]
+            ?? throw new InvalidOperationException("Otel:Endpoint is not set."));
+        var serviceName = configuration["Otel:ServiceName"]
+            ?? throw new InvalidOperationException("Otel:ServiceName is not set.");
         services.AddOpenTelemetry()
-            .ConfigureResource(resource => resource.AddService("Evals"))
+            .ConfigureResource(resource => resource.AddService(serviceName))
             .WithTracing(tracing => tracing
-            .AddSource("Microsoft.Agents.AI", "Microsoft.Extensions.AI", AskTrace.SourceName)
-            .AddProcessor(_ => new AskSpanProcessor(connectionString))
-            // The live view: traces stream to the compose aspire dashboard while the eval runs.
-            .AddOtlpExporter(exporter =>
-            {
-                // The eval runs on the host; the dashboard's ingest port is published there.
-                exporter.Endpoint = new Uri(configuration["Aspire:Endpoint"] ?? "http://127.0.0.1:18889");
-            }));
+                .AddSource("Microsoft.Agents.AI", "Microsoft.Extensions.AI", AskTrace.SourceName)
+                .AddProcessor(_ => new AskSpanProcessor(connectionString))
+                .AddOtlpExporter(exporter => exporter.Endpoint = endpoint))
+            .WithLogging(logging => logging
+                .AddOtlpExporter(exporter => exporter.Endpoint = endpoint));
         return services;
     }
 

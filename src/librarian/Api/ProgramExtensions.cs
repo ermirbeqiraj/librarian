@@ -15,6 +15,9 @@ using Application.Handlers.Serve;
 using Application.Handlers.Store;
 using Microsoft.Extensions.Hosting;
 using ModelContextProtocol.Server;
+using OpenTelemetry.Logs;
+using OpenTelemetry.Resources;
+using OpenTelemetry.Trace;
 
 namespace Api;
 
@@ -32,6 +35,23 @@ public static class ProgramExtensions
         paths.Validate();
         AddAsk(services, configuration, paths);
         AddMcp(services, paths);
+        AddOtel(services, configuration);
+        return services;
+    }
+
+    private static IServiceCollection AddOtel(IServiceCollection services, IConfiguration configuration)
+    {
+        var endpoint = new Uri(configuration["Otel:Endpoint"]
+            ?? throw new InvalidOperationException("Otel:Endpoint is not set."));
+        var serviceName = configuration["Otel:ServiceName"]
+            ?? throw new InvalidOperationException("Otel:ServiceName is not set.");
+        services.AddOpenTelemetry()
+            .ConfigureResource(resource => resource.AddService(serviceName))
+            .WithTracing(tracing => tracing
+                .AddSource("Microsoft.Agents.AI", "Microsoft.Extensions.AI", AskTrace.SourceName)
+                .AddOtlpExporter(exporter => exporter.Endpoint = endpoint))
+            .WithLogging(logging => logging
+                .AddOtlpExporter(exporter => exporter.Endpoint = endpoint));
         return services;
     }
 
