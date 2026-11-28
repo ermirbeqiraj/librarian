@@ -48,6 +48,7 @@ public static class ProgramExtensions
         services.AddOpenTelemetry()
             .ConfigureResource(resource => resource.AddService(serviceName))
             .WithTracing(tracing => tracing
+                .SetSampler(new AlwaysOnSampler())
                 .AddSource("Microsoft.Agents.AI", "Microsoft.Extensions.AI", AskTrace.SourceName)
                 .AddOtlpExporter(exporter => exporter.Endpoint = endpoint))
             .WithLogging(logging => logging
