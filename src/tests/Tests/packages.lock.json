@@ -690,7 +690,10 @@
           "Application": "[1.0.0, )",
           "Microsoft.AspNetCore.Authentication.JwtBearer": "[10.0.15, )",
           "ModelContextProtocol": "[2.4.0, )",
-          "ModelContextProtocol.AspNetCore": "[2.4.0, )"
+          "ModelContextProtocol.AspNetCore": "[2.4.0, )",
+          "OpenTelemetry": "[1.21.0, )",
+          "OpenTelemetry.Exporter.OpenTelemetryProtocol": "[1.21.0, )",
+          "OpenTelemetry.Extensions.Hosting": "[1.21.0, )"
         }
       },
       "application": {
@@ -723,6 +726,7 @@
           "Microsoft.Extensions.Hosting": "[10.0.15, )",
           "OpenTelemetry": "[1.21.0, )",
           "OpenTelemetry.Exporter.Console": "[1.21.0, )",
+          "OpenTelemetry.Exporter.OpenTelemetryProtocol": "[1.21.0, )",
           "OpenTelemetry.Extensions.Hosting": "[1.21.0, )"
         }
       },

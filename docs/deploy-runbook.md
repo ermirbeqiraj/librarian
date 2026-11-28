@@ -30,6 +30,7 @@ land in the documents root in [step 2](#2-the-documents-root).
 | Postgres with `vector` + `unaccent` | the library's store | `ConnectionStrings:Postgres`, `ConnectionStrings:PostgresReader` — prepared in [step 1](#1-postgres) |
 | docling | document conversion for the ingest readers; HTTP endpoint, sync wait ≥ 300 s. Dev pin in `infra/compose.yaml` (`docling-serve-cpu:v1.36.0`) | `Ingest:Docling:Url` |
 | bge-m3 | embeddings for ingest and search; HTTP endpoint serving BAAI/bge-m3. Dev pin in `infra/compose.yaml` (`text-embeddings-inference:cpu-1.9.4`) | `Store:Embedding:Url` in both overlays |
+| otel-collector | OTLP ingest for the hosts' logs and spans (gRPC 4317, unauthenticated — loopback only); the live dashboard and the 30-day file archive ride on it. Dev pin in `infra/compose.yaml` (`otel/opentelemetry-collector-contrib:0.166.0`) | `Otel:Endpoint` in both overlays |
 | cloudflared tunnel | the public hostname, routed to the api's published port | nothing in the overlays — [step 3](#3-cloudflare) |
 | Cloudflare Access | the JWT gate in front of the api; the app validates its JWTs | `Auth:Access` in the api overlay — [step 3](#3-cloudflare) |
 
@@ -127,6 +128,7 @@ placeholder:
 | `<reader password>` | step 5 |
 | `<key>` | the Mistral API key |
 | `<docling>`, `<bge-m3>` | the Dependencies table's addresses |
+| `<otel>` | the collector's address on the target — loopback (`127.0.0.1:4317`) when it runs in the same compose; never a remote host without TLS + auth on the collector |
 | `<team>`, `<aud>` | step 3 |
 | `<root>` | step 2 |
 
@@ -160,6 +162,13 @@ target's own way of running the two services leads; in compose syntax they look 
           - ./ingest/appsettings.Production.json:/app/ingest/appsettings.Production.json:ro
           - <root>:/data
         restart: unless-stopped
+
+The otel-collector runs in the target's compose as well, shaped as in
+[`infra/compose.yaml`](../infra/compose.yaml): OTLP port published `127.0.0.1` only — ingest is
+unauthenticated, so `Otel:Endpoint` is always the collector's loopback address in this pattern.
+Its archive volume keeps 30 days of spans and logs, prompts and tool arguments included — kept on
+purpose, they feed future evals. Treat the volume as confidential: root-only under the runtime's
+volume directory, inside the host's encrypted backup, `docker volume rm` on decommission.
 
 The Ingest host applies the migrations on its first start, as the `librarian` login, so the
 objects land owned by it — nothing to run by hand. Once its log shows the inbox watch, run
