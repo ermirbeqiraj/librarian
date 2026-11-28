@@ -52,7 +52,7 @@ public sealed class AskRetentionWorker(
                 return;
             var gone = await db.Asks.Where(a => a.CreatedAt < cutoff).ExecuteDeleteAsync(stoppingToken);
             await db.SaveChangesAsync(stoppingToken);
-            logger.LogInformation("Ask retention deleted {Asks} ask(s) older than {Cutoff:yyyy-MM-dd} with their spans", gone, cutoff);
+            logger.LogInformation("Ask retention deleted {Asks} ask(s) older than {Cutoff:yyyy-MM-dd}", gone, cutoff);
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
         {

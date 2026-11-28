@@ -60,6 +60,13 @@ internal sealed class RetrieveCommand
             }
         }
 
+        var archive = options.Archive;
+        if (string.IsNullOrWhiteSpace(archive) || !Directory.Exists(archive))
+        {
+            Console.Error.WriteLine("Evals:Archive is not set or missing: the retrieval leg reads the run's spans from the collector's file archive.");
+            return 2;
+        }
+
         var askOptions = services.GetRequiredService<AskOptions>();
         Console.WriteLine($"Retrieval eval — model: {askOptions.Model}, reasoning: {askOptions.ReasoningEffort}, prompt: {askOptions.Instructions}, cases: {cases.Count}");
         Console.WriteLine();
@@ -91,13 +98,13 @@ internal sealed class RetrieveCommand
             }
         });
         var ordered = results.Select(entry => entry!.Value).ToList();
-        var spans = await SpansAsync(services, ordered);
+        var spans = await SpansAsync(options, ordered);
         watch.Stop();
 
         Console.WriteLine();
         Console.WriteLine(Summary(ordered, watch.Elapsed));
-        if (ordered.Count == 1 && ordered[0].Result is { } single)
-            Timeline(single.Id, spans[single.Id]);
+        if (ordered.Count == 1 && ordered[0].Result is { } single && spans.TryGetValue(single.Id, out var own))
+            Timeline(single.Id, own);
 
         var (name, record) = RunRecord.Build(askOptions, ordered, spans, watch.Elapsed);
         var runs = Path.Combine(options.Root, "retrieval", "runs");
@@ -109,20 +116,10 @@ internal sealed class RetrieveCommand
     }
 
     private static async Task<Dictionary<string, List<string>>> SpansAsync(
-        IServiceProvider services, List<(RetrieveCase Case, AskResult? Result, Marks? Marks, string? Error)> results)
+        EvalsOptions options, List<(RetrieveCase Case, AskResult? Result, Marks? Marks, string? Error)> results)
     {
-        var byAsk = new Dictionary<string, List<string>>();
-        using var scope = services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<LibrarianDbContext>();
-        foreach (var id in results.Where(r => r.Result is not null).Select(r => r.Result!.Id).Distinct())
-        {
-            byAsk[id] = await db.Set<AskSpan>().AsNoTracking()
-                .Where(span => span.AskId == id)
-                .OrderBy(span => span.Id)
-                .Select(span => span.Span)
-                .ToListAsync();
-        }
-        return byAsk;
+        var ids = results.Where(r => r.Result is not null).Select(r => r.Result!.Id).Distinct().ToList();
+        return ids.Count == 0 ? [] : await ArchiveSpans.ReadAsync(options.Archive!, ids);
     }
 
     private static void Timeline(string askId, List<string> spans)
