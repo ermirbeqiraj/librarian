@@ -18,19 +18,6 @@ public sealed class AskConfiguration : IEntityTypeConfiguration<Ask>
         builder.Property(a => a.Error).HasColumnName("error");
         builder.Property(a => a.CreatedAt).HasColumnName("created_at");
         builder.Property(a => a.CompletedAt).HasColumnName("completed_at");
-        builder.HasMany(a => a.Spans).WithOne().HasForeignKey(s => s.AskId).OnDelete(DeleteBehavior.Cascade);
     }
 }
 
-public sealed class AskSpanConfiguration : IEntityTypeConfiguration<AskSpan>
-{
-    public void Configure(EntityTypeBuilder<AskSpan> builder)
-    {
-        builder.ToTable("ask_spans");
-        builder.HasKey(s => s.Id);
-        builder.Property(s => s.Id).HasColumnName("id").ValueGeneratedOnAdd();
-        builder.Property(s => s.AskId).HasColumnName("ask_id");
-        builder.Property(s => s.At).HasColumnName("at");
-        builder.Property(s => s.Span).HasColumnName("span").HasColumnType("jsonb");
-    }
-}

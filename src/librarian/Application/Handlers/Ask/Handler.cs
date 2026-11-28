@@ -47,7 +47,8 @@ public sealed class AskHandler(
         var ct = bounded.Token;
         var id = Guid.NewGuid().ToString("N");
         using var activity = AskTrace.Source.StartActivity();
-        activity?.AddBaggage(AskTrace.AskId, id);
+
+        activity?.SetTag(AskTrace.AskId, id);
         Domain.Ask? row = null;
 
         try

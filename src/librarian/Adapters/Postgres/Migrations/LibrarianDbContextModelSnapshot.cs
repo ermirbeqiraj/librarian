@@ -65,36 +65,6 @@ namespace Adapters.Postgres.Migrations
                     b.ToTable("asks", (string)null);
                 });
 
-            modelBuilder.Entity("Application.Domain.AskSpan", b =>
-                {
-                    b.Property<long>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bigint")
-                        .HasColumnName("id");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
-
-                    b.Property<string>("AskId")
-                        .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("ask_id");
-
-                    b.Property<DateTime>("At")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("at");
-
-                    b.Property<string>("Span")
-                        .IsRequired()
-                        .HasColumnType("jsonb")
-                        .HasColumnName("span");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("AskId");
-
-                    b.ToTable("ask_spans", (string)null);
-                });
-
             modelBuilder.Entity("Application.Domain.Chunk", b =>
                 {
                     b.Property<long>("Id")
@@ -322,15 +292,6 @@ namespace Adapters.Postgres.Migrations
                     b.ToTable("sections", (string)null);
                 });
 
-            modelBuilder.Entity("Application.Domain.AskSpan", b =>
-                {
-                    b.HasOne("Application.Domain.Ask", null)
-                        .WithMany("Spans")
-                        .HasForeignKey("AskId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
             modelBuilder.Entity("Application.Domain.Chunk", b =>
                 {
                     b.HasOne("Application.Domain.Section", null)
@@ -365,11 +326,6 @@ namespace Adapters.Postgres.Migrations
                         .HasForeignKey("DocumentId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
-                });
-
-            modelBuilder.Entity("Application.Domain.Ask", b =>
-                {
-                    b.Navigation("Spans");
                 });
 
             modelBuilder.Entity("Application.Domain.Document", b =>

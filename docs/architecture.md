@@ -131,8 +131,8 @@ scored, the text printed for reading). Retrieval is the ask's leg: each case goe
 whole ask — refine, the agent's tool rounds, submit — and is scored hit/answer/honesty against
 the case's expected status, values and quotes; it needs the reader role first (a one-time
 `psql ... < infra/postgres/create-reader.sql` plus `\password librarian_reader` for the dev fixture
-password, run by hand) and, to prove the span export, it reads
-the recorded spans back. From `src/`:
+password, run by hand) and, to prove the span export, it reads the run's spans back from the
+collector's file archive (`Evals:Archive` names it in the overlay). From `src/`:
 
     dotnet run --project librarian/Evals -- search --mode vector|keyword [--limit N]
     dotnet run --project librarian/Evals -- refine
@@ -148,9 +148,11 @@ Roles, grants, extensions: SQL in `infra/postgres/` (`vector`, `unaccent` and �
 `sql` tool — the `librarian_reader` role, read-only with a statement timeout, run by hand after
 the first ingest start, since its grants name real tables — they come from there, not from a migration).
 
-The ask's own storage (the asks row and its spans, kept 15 days by a worker in the Api host) is
-part of the Api host, not the library: write access to the library stays with Ingest alone, and
-the reader role feeds only the ask's `sql` tool.
+The ask's own storage is the asks row, kept 15 days by a worker in the Api host — part of the
+Api host, not the library: write access to the library stays with Ingest alone, and the reader
+role feeds only the ask's `sql` tool. The ask's spans are telemetry, not storage: every host
+exports them over OTLP to the collector (dashboard live, file archive 30 days), and each trace
+is findable by the `librarian.ask_id` attribute on its root span.
 
 ## Branches
 
