@@ -21,5 +21,4 @@ internal sealed record AskSource(
     long? SectionId,
     string? Quote,
     int? SectionChars,
-    int? DocumentChars,
-    string? File);
+    int? DocumentChars);

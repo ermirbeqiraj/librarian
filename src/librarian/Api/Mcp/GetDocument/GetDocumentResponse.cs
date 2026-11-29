@@ -6,8 +6,7 @@ internal sealed record GetDocumentResponse(
     string Description,
     CardValidity? Validity,
     int DocumentChars,
-    List<MapEntry> Sections,
-    string? File);
+    List<MapEntry> Sections);
 
 internal sealed record CardValidity(string? From, string? To, string? AsWritten);
 

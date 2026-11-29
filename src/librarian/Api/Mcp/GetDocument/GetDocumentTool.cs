@@ -13,7 +13,7 @@ internal sealed class GetDocumentTool(ServeHandler serve)
         Read a whole document from a document_id alone: the link card and the map, never the document's text.
 
         The card: kind, a description in the library's own words, the validity it covers, document_chars of what
-        the link holds, and the file link to the original.
+        the card holds.
 
         The map: every section with its section_id, position and heading — walk the document section by section
         through get_section, no model spend, no ask.
@@ -36,7 +36,6 @@ internal sealed class GetDocumentTool(ServeHandler serve)
                     : new CardValidity(card.Validity.From, card.Validity.To, card.Validity.AsWritten),
                 card.DocumentChars,
                 [.. card.Sections
-                    .Select(section => new MapEntry(section.SectionId, section.Position, section.Heading))],
-                card.File));
+                    .Select(section => new MapEntry(section.SectionId, section.Position, section.Heading))]));
     }
 }
