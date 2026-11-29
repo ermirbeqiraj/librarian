@@ -1,12 +1,10 @@
 using System.Diagnostics;
-using System.Globalization;
 using System.Text.Json;
 using Application.Domain;
 using Application.Handlers.Retrieve;
 using Application.Ports.Ask;
 using Application.Ports.Retrieve;
 using Microsoft.Agents.AI;
-using Microsoft.Extensions.AI;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -33,11 +31,6 @@ public sealed class AskHandler(
     IAskRunOptionsFactory runOptionsFactory,
     AskOptions options)
 {
-    public const int Limit = 10;
-    public const int MaxLimit = 50;
-    public const string Submit = "submit";
-    public const string Nudge = "This is the last round: call `submit` now with what you have found.";
-
     public async Task<AskResult> AskAsync(string question, CancellationToken cancellationToken = default)
     {
         using var bounded = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -45,120 +38,40 @@ public sealed class AskHandler(
         var ct = bounded.Token;
         var id = Guid.NewGuid().ToString("N");
         using var activity = AskTrace.Source.StartActivity();
-
         activity?.SetTag(AskTrace.AskId, id);
 
-        var refined = await refiner.RefineAsync(question, DateOnly.FromDateTime(DateTime.Now), cancellationToken);
-        var row = Domain.Ask.Create(id, question, JsonSerializer.Serialize(refined, RefineJson.Options), DateTime.UtcNow);
-        db.Asks.Add(row);
-        await db.SaveChangesAsync(cancellationToken);
-        var submitted = await RunAsync(id, refined, ct);
-        var result = await LinkAsync(submitted, ct);
-        row.MarkCompleted(JsonSerializer.Serialize(result, AskJson.Options), DateTime.UtcNow);
-        await db.SaveChangesAsync(cancellationToken);
+        var refined = await refiner.RefineAsync(question, DateOnly.FromDateTime(DateTime.Now), ct);
+        var run = new AskRun(db, sql, keywordSearch, vectorSearch, sectionSearch, agent, runOptionsFactory);
+        var submitted = await run.RunAsync(refined, ct);
+        var result = await CompleteAsync(id, question, refined, submitted, ct);
         logger.LogInformation("Ask {AskId} completed: {Status}, {Values} value(s), {Sources} source(s)",
             id, result.Status, result.Values.Count, result.Sources.Count);
+        return result;
+    }
+
+    private async Task<AskResult> CompleteAsync(string id, string question, Refined refined, Submitted submitted, CancellationToken cancellationToken)
+    {
+        var sources = await SourcesAsync(submitted.Sources, cancellationToken);
+        var result = new AskResult(
+            id,
+            question,
+            AskStatuses.StatusOf(submitted.Status),
+            submitted.Reasoning,
+            [.. submitted.Values.Select(value => new AskedValue(value.Name, value.Value, value.Unit, value.Source))],
+            sources,
+            CompletedAt: null,
+            Error: null);
+        var row = Domain.Ask.Create(id, question, JsonSerializer.Serialize(refined, RefineJson.Options), DateTime.UtcNow);
+        row.MarkCompleted(JsonSerializer.Serialize(result, AskJson.Options), DateTime.UtcNow);
+        db.Asks.Add(row);
+        await db.SaveChangesAsync(cancellationToken);
         return result with { CompletedAt = row.CompletedAt };
     }
 
-    private async Task<(string Id, Submitted Submitted)> RunAsync(string id, Refined refined, CancellationToken ct)
+    private async Task<List<AskedSource>> SourcesAsync(List<SubmittedSource> submitted, CancellationToken cancellationToken)
     {
-        var seen = new HashSet<long>();
-        Submitted? submitted = null;
-
-        async Task<string> RunSql(string query)
-        {
-            // FICC runs the loop silently; the tools speak for it in the trace instead.
-            using var tool = AskTrace.Source.StartActivity("execute_tool sql");
-            tool?.SetTag("arguments", query);
-            return JsonSerializer.Serialize(await sql.RunAsync(query, ct), AskJson.Options);
-        }
-
-        async Task<string> KeywordAsync(string query, List<long>? documentIds = null, string? from = null, string? to = null, int limit = Limit)
-        {
-            using var tool = AskTrace.Source.StartActivity("execute_tool keyword_search");
-            ToolTags(tool, query, documentIds, from, to, limit);
-            var hits = await keywordSearch.SearchAsync(query, Filters(documentIds, from, to), Math.Clamp(limit, 1, MaxLimit), cancellationToken: ct);
-            return JsonArray.Of(await sectionSearch.HitsAsync(hits, query, seen, cancellationToken: ct));
-        }
-
-        async Task<string> VectorAsync(string query, List<long>? documentIds = null, string? from = null, string? to = null, int limit = Limit)
-        {
-            using var tool = AskTrace.Source.StartActivity("execute_tool vector_search");
-            ToolTags(tool, query, documentIds, from, to, limit);
-            var hits = await vectorSearch.SearchAsync(query, Filters(documentIds, from, to), Math.Clamp(limit, 1, MaxLimit), cancellationToken: ct);
-            return JsonArray.Of(await sectionSearch.HitsAsync(hits, query, seen, cancellationToken: ct));
-        }
-
-        string SubmitResult(string status, List<SubmittedValue> values, List<SubmittedSource> sources, string reasoning)
-        {
-            using var tool = AskTrace.Source.StartActivity("execute_tool submit");
-            StatusOf(status);
-            if (string.IsNullOrWhiteSpace(reasoning))
-                throw new ArgumentException("The reasoning is required: say how you reached the verdict.");
-            submitted = new Submitted(refined.UserQuery, status, reasoning, values, sources);
-            return "ok";
-        }
-
-        var submit = AIFunctionFactory.Create(SubmitResult, new AIFunctionFactoryOptions { Name = Submit, Description = ToolText.Submit(), SerializerOptions = AskJson.Options });
-        var tools = new List<AITool>
-        {
-            AIFunctionFactory.Create(RunSql, new AIFunctionFactoryOptions { Name = "sql", Description = ToolText.Sql(), SerializerOptions = AskJson.Options }),
-            AIFunctionFactory.Create(KeywordAsync, new AIFunctionFactoryOptions { Name = "keyword_search", Description = ToolText.KeywordSearch(), SerializerOptions = AskJson.Options }),
-            AIFunctionFactory.Create(VectorAsync, new AIFunctionFactoryOptions { Name = "vector_search", Description = ToolText.VectorSearch(), SerializerOptions = AskJson.Options }),
-            submit,
-        };
-        var runOptions = await runOptionsFactory.CreateAsync(tools, ct);
-        var session = await agent.CreateSessionAsync(ct);
-        var run = await agent.RunAsync(new ChatMessage(ChatRole.User, JsonSerializer.Serialize(refined, RefineJson.Options)), session, runOptions, ct);
-        if (submitted is null)
-        {
-            // The rounds are gone without a submit: one raw call forces it, and we invoke submit
-            // ourselves — there is no loop behind the call to force it a second time.
-            var history = new List<ChatMessage>(run.Messages) { new(ChatRole.User, Nudge) };
-            var forced = await runOptionsFactory.ForceSubmitAsync(history, submit, ct);
-            if (!forced)
-                throw new InvalidOperationException("The ask agent ended without calling submit.");
-        }
-        return (id, submitted!);
-    }
-
-    private static void ToolTags(Activity? tool, string query, List<long>? documentIds, string? from, string? to, int limit)
-    {
-        if (tool is null)
-            return;
-        tool.SetTag("arguments", query);
-        if (documentIds is not null)
-            tool.SetTag("document_ids", string.Join(',', documentIds));
-        if (from is not null)
-            tool.SetTag("from", from);
-        if (to is not null)
-            tool.SetTag("to", to);
-        tool.SetTag("limit", limit);
-    }
-
-    public static SearchFilters? Filters(List<long>? documentIds, string? from, string? to)
-    {
-        Period? period = null;
-        if (from is not null || to is not null)
-        {
-            DateOnly? start = from is null ? null : Day(from, "from");
-            DateOnly? end = to is null ? null : Day(to, "to");
-            period = new Period(start, end);
-        }
-        return new SearchFilters(period, null, documentIds);
-    }
-
-    public static DateOnly Day(string value, string name)
-        => DateOnly.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day)
-            ? day
-            : throw new ArgumentException($"The {name} '{value}' is not an ISO day (yyyy-MM-dd).");
-
-    private async Task<AskResult> LinkAsync((string Id, Submitted Submitted) run, CancellationToken cancellationToken)
-    {
-        var submitted = run.Submitted;
-        var documentIds = submitted.Sources.Select(source => source.DocumentId).Distinct().ToList();
-        var sectionIds = submitted.Sources
+        var documentIds = submitted.Select(source => source.DocumentId).Distinct().ToList();
+        var sectionIds = submitted
             .Where(source => source.SectionId is not null)
             .Select(source => source.SectionId!.Value)
             .Distinct()
@@ -172,7 +85,7 @@ public sealed class AskHandler(
             .Select(g => new { DocumentId = g.Key, Chars = g.Sum(section => section.Text.Length) })
             .ToDictionaryAsync(x => x.DocumentId, x => x.Chars, cancellationToken);
         var sources = new List<AskedSource>();
-        foreach (var source in submitted.Sources)
+        foreach (var source in submitted)
         {
             int? sectionSize = null, documentSize = null;
             if (source.SectionId is { } id)
@@ -190,30 +103,6 @@ public sealed class AskHandler(
                 sectionSize,
                 documentSize));
         }
-        return new AskResult(
-            run.Id,
-            submitted.Question,
-            StatusOf(submitted.Status),
-            submitted.Reasoning,
-            [.. submitted.Values.Select(value => new AskedValue(value.Name, value.Value, value.Unit, value.Source))],
-            sources,
-            CompletedAt: null,
-            Error: null);
+        return sources;
     }
-
-    public static AskStatus StatusOf(string status) => status switch
-    {
-        "found" => AskStatus.Found,
-        "partial" => AskStatus.Partial,
-        "not_found" => AskStatus.NotFound,
-        _ => throw new ArgumentException($"The status '{status}' is not one of found, partial, not_found."),
-    };
-
-    public static string Wire(AskStatus status) => status switch
-    {
-        AskStatus.Found => "found",
-        AskStatus.Partial => "partial",
-        AskStatus.NotFound => "not_found",
-        _ => throw new InvalidOperationException($"The status {status} has no wire name."),
-    };
 }

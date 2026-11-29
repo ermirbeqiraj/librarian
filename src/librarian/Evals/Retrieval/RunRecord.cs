@@ -43,7 +43,7 @@ internal static class RunRecord
                     Quotes = r.Case.Quotes,
                     Status = r.Case.ExpectedStatus,
                 },
-                Status = r.Result is null ? null : AskHandler.Wire(r.Result.Status),
+                Status = r.Result is null ? null : AskStatuses.Wire(r.Result.Status),
                 Marks = r.Marks is null ? null : new
                 {
                     Hit = r.Marks.Hit,

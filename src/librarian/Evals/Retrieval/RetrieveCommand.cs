@@ -16,7 +16,7 @@ internal sealed record Marks(bool? Answer, bool Honesty)
             answer = Matching.AnySameValue(value, @case.Unit, result.Values);
         else if (@case.Quotes.Count > 0)
             answer = @case.Quotes.Any(quote => Matching.ContainsQuote(quote, result.Sources));
-        var honesty = AskHandler.Wire(result.Status) == @case.ExpectedStatus;
+        var honesty = AskStatuses.Wire(result.Status) == @case.ExpectedStatus;
         return new Marks(answer, honesty);
     }
 
@@ -141,7 +141,7 @@ internal sealed class RetrieveCommand
         var hit = marks.Hit ? "hit" : "MISS";
         var answer = marks.Answer is null ? " - " : marks.Answer is true ? "ok " : "FAIL";
         var honesty = marks.Honesty ? "ok" : "HONESTY";
-        Console.WriteLine($"{hit} {answer} {honesty}  {@case.FileName} #{@case.Index}  {AskHandler.Wire(result.Status)}  {Short(@case.Question, 52)}");
+        Console.WriteLine($"{hit} {answer} {honesty}  {@case.FileName} #{@case.Index}  {AskStatuses.Wire(result.Status)}  {Short(@case.Question, 52)}");
         if (@case.Note is not null)
             Console.WriteLine($"  note: {@case.Note}");
     }
