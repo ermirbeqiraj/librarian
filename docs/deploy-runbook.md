@@ -62,8 +62,6 @@ network or the postgres host itself, the target's own convention.
     ├── inbox/
     ├── processed/                  ← filed as <kind>/<yyyy-MM>/<ingestionId>.<ext>
     ├── quarantine/                 ← failed/given-up files as <yyyy-MM>/<id>.<ext> (or original name on give-up)
-    ├── results/
-    ├── documents/
     └── instructions/
         ├── ask-v2.md
         ├── refine-v3.md

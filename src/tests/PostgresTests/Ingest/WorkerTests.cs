@@ -34,7 +34,7 @@ public sealed class WorkerTests
                 ScanIntervalSeconds = 1,
                 Folders = new LibrarianOptions.FoldersOptions
                 {
-                    Inbox = "inbox", Processed = "processed", Results = "results", Documents = "documents", Quarantine = "quarantine",
+                    Inbox = "inbox", Processed = "processed", Documents = "documents", Quarantine = "quarantine",
                 },
             };
             Paths.Validate();
