@@ -35,7 +35,7 @@ internal sealed class AskTool(AskHandler handler)
         return Results.Answer(new AskResponse(
             result.Id,
             result.Question,
-            AskHandler.Wire(result.Status),
+            AskStatuses.Wire(result.Status),
             result.Reasoning,
             [.. result.Values.Select(value => new AskValue(value.Name, value.Value, value.Unit, value.Source))],
             [.. result.Sources.Select(source => new AskSource(
