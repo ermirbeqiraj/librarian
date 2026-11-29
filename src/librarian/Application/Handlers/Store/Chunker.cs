@@ -47,7 +47,7 @@ public sealed partial class Chunker(int tokenBudget, Func<string, CancellationTo
     {
         if (await CountAsync(block, cancellationToken) <= room)
             return [new Piece(block, false)];
-        if (IsTable(block))
+        if (MarkdownTable.IsTable(block))
             return await SplitTableAsync(block, room, cancellationToken);
         var pieces = new List<Piece>();
         foreach (var part in await FitAsync(block, room, 0, cancellationToken))
@@ -84,14 +84,6 @@ public sealed partial class Chunker(int tokenBudget, Func<string, CancellationTo
         if (rows.Count > 0)
             pieces.Add(new Piece($"{header}\n{string.Join("\n", rows)}", true));
         return pieces;
-    }
-
-    private static bool IsTable(string block)
-    {
-        var lines = block.Split('\n');
-        return lines.Length >= 2
-            && lines[0].TrimStart().StartsWith('|')
-            && lines[1].Contains("---");
     }
 
     private static string Join(string header, List<Piece> pieces)

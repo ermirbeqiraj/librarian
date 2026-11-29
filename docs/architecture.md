@@ -36,6 +36,30 @@ src/                           the .NET app
 References point one way: hosts → Application and Adapters; Adapters → Application. Two programs,
 each its own container at deploy: only Ingest gets the inbox mounted; Api cannot write to the library.
 
+## A document's journey
+
+Two workers in the Ingest host carry a PDF from the inbox into the library; the `ingestions` row
+is the trace (`started` → `extracted` → `embedded`/`error`). The rules live in each step's code:
+
+```
+inbox ──► read ──► extract ──► store ──► Postgres ◄── ask ◄── MCP ◄── outside agents
+```
+
+- **Read** — `Adapters/Docling/DoclingReader.cs`: docling-serve renders the PDF to its own
+  markdown, tables included, with a page-break placeholder that splits it into pages; the pages
+  joined are the document's text. A read is a failure only when it comes back empty
+  (`Ingest/ReaderFailure.cs`) — a scan — and only then does it fall back to Mistral OCR.
+- **Extract** — `Ingest/Handler.cs` + `Ingest/Extract/`: one model call over the whole document
+  returns the card — kind, validity, description, issuer — and code checks every value against
+  the text (`FieldVerifier.cs`); the PDF is filed under `processed/<kind>/<yyyy-MM>/`.
+- **Store** — `Store/Handler.cs` + `Store/Sections.cs`: sections cut at headings, every table
+  its own section whole, prose grouped up to `Sections.ProseLimit`; chunks fit the embedding
+  budget under a `kind — issuer — description` prefix, and a table over the budget splits by
+  rows with its header repeated (`Chunker.cs`). TEI embeds; one `SaveChanges` writes document,
+  fields, sections, chunks.
+- **Ask** — `Ask/Handler.cs` + `Retrieve/`: the agent narrows with the card, matches on chunks
+  and reads sections; the fields filter, the text answers.
+
 ## Domain
 
 The domain classes live in Application, in `Domain/`; no project of their own. Rules for every

@@ -4,6 +4,8 @@ namespace Application.Handlers.Store;
 
 public static partial class Sections
 {
+    public const int ProseLimit = 2000;
+
     [GeneratedRegex(@"^#+\s+(.+)$")]
     private static partial Regex Heading();
 
@@ -39,7 +41,36 @@ public static partial class Sections
     private static void Flush(List<(string Heading, string Text)> sections, string heading, List<string> lines)
     {
         var text = string.Join("\n", lines).Trim();
-        if (heading.Length > 0 || text.Length > 0)
-            sections.Add((heading, text));
+        if (text.Length == 0)
+            return;
+        var prose = new List<string>();
+        var size = 0;
+        foreach (var block in text.Split("\n\n"))
+        {
+            var piece = block.Trim();
+            if (piece.Length == 0)
+                continue;
+            if (MarkdownTable.IsTable(piece))
+            {
+                if (prose.Count > 0)
+                {
+                    sections.Add((heading, string.Join("\n\n", prose)));
+                    prose.Clear();
+                    size = 0;
+                }
+                sections.Add((heading, piece));
+                continue;
+            }
+            if (size > 0 && size + 2 + piece.Length > ProseLimit)
+            {
+                sections.Add((heading, string.Join("\n\n", prose)));
+                prose.Clear();
+                size = 0;
+            }
+            size = size == 0 ? piece.Length : size + 2 + piece.Length;
+            prose.Add(piece);
+        }
+        if (prose.Count > 0)
+            sections.Add((heading, string.Join("\n\n", prose)));
     }
 }

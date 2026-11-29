@@ -84,7 +84,6 @@ public sealed class IngestOptions
         public string Url { get; set; } = null!;
         public string Model { get; set; } = null!;
         public int MaxPages { get; set; }
-        public int MinCharsPerPage { get; set; }
         public int TimeoutSeconds { get; set; }
 
         public void Validate()
@@ -92,7 +91,6 @@ public sealed class IngestOptions
             Validation.Required("Ingest:Ocr:Url", Url);
             Validation.Required("Ingest:Ocr:Model", Model);
             Positive("Ingest:Ocr:MaxPages", MaxPages);
-            Positive("Ingest:Ocr:MinCharsPerPage", MinCharsPerPage);
             Positive("Ingest:Ocr:TimeoutSeconds", TimeoutSeconds);
         }
     }

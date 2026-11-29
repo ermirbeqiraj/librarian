@@ -36,12 +36,12 @@ public sealed class FieldCatalog
         foreach (var kind in Kinds)
             sb.AppendLine($"- {kind.Name}: {kind.Description}");
         sb.AppendLine();
-        sb.AppendLine("Field names, one per fact, with what each is:");
+        sb.AppendLine("Fields, one per fact, with what each is:");
         foreach (var (name, description) in Fields)
             sb.AppendLine($"- {name}: {description}");
         sb.AppendLine();
-        sb.AppendLine("The kinds are as described, the facts are as named: when the document states a fact, use exactly the name above; name anything else freely.");
-        sb.AppendLine("The base fields issuer and issued_on are expected on every kind.");
+        sb.AppendLine("The kinds are as described. The only field is issuer, expected on every kind:");
+        sb.AppendLine("the rest of what the document says stays in its text, not in fields.");
         return sb.ToString();
     }
 }
