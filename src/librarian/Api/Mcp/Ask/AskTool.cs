@@ -16,8 +16,7 @@ internal sealed class AskTool(AskHandler handler)
 
         The answer is a verdict with its story — status (found | partial | not_found), values with their unit and
         source id, citations in sources (each a quote fused to its section_id, document_id, sizes), and the
-        reasoning that says how the verdict was reached. Every value points into sources; file links the human to
-        the original document.
+        reasoning that says how the verdict was reached. Every value points into sources.
 
         Follow-ups go through get_section and get_document with the handles the answer carries, not through a
         second ask.
@@ -41,7 +40,7 @@ internal sealed class AskTool(AskHandler handler)
             [.. result.Values.Select(value => new AskValue(value.Name, value.Value, value.Unit, value.Source))],
             [.. result.Sources.Select(source => new AskSource(
                 source.Id, source.DocumentId, source.Kind, source.Section, source.SectionId,
-                source.Quote, source.SectionChars, source.DocumentChars, source.File))],
+                source.Quote, source.SectionChars, source.DocumentChars))],
             result.CompletedAt));
     }
 }

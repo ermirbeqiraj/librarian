@@ -4,12 +4,12 @@ namespace Application.Handlers.Ingest;
 
 public static class ReaderFailure
 {
-    public static bool IsFailure(IReadOnlyList<Page>? pages, int minCharsPerPage)
+    private const string ImagePlaceholder = "<!-- image -->";
+
+    public static bool IsFailure(IReadOnlyList<Page>? pages)
     {
         if (pages is null || pages.Count == 0)
             return true;
-        var characters = pages.Sum(p => p.Markdown.Length);
-        return characters == 0 || characters / pages.Count < minCharsPerPage;
+        return pages.Sum(p => p.Markdown.Replace(ImagePlaceholder, "").Trim().Length) == 0;
     }
 }
-

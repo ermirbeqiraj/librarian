@@ -8,16 +8,25 @@ public sealed class ReaderFailureTests
     [Fact]
     public void Null_or_empty_read_is_a_failure()
     {
-        Assert.True(ReaderFailure.IsFailure(null, 200));
-        Assert.True(ReaderFailure.IsFailure([], 200));
-        Assert.True(ReaderFailure.IsFailure([new Page(1, "")], 200));
+        Assert.True(ReaderFailure.IsFailure(null));
+        Assert.True(ReaderFailure.IsFailure([]));
+        Assert.True(ReaderFailure.IsFailure([new Page(1, "")]));
     }
 
     [Fact]
-    public void Average_chars_per_page_below_the_minimum_is_a_failure()
+    public void A_read_of_only_picture_placeholders_is_a_failure()
     {
-        var pages = new List<Page> { new(1, new string('x', 100)), new(2, new string('x', 100)) };
-        Assert.True(ReaderFailure.IsFailure(pages, 200));
-        Assert.False(ReaderFailure.IsFailure(pages, 100));
+        Assert.True(ReaderFailure.IsFailure([new Page(1, "<!-- image -->"), new Page(2, " <!-- image --> ")]));
+        Assert.True(ReaderFailure.IsFailure([new Page(1, "<!-- image -->\n\n<!-- image -->")]));
+    }
+
+    [Fact]
+    public void A_short_read_with_text_is_not_a_failure()
+    {
+        var receipt = new List<Page> { new(1, "Total: 12,00 €") };
+        Assert.False(ReaderFailure.IsFailure(receipt));
+
+        var partlyScanned = new List<Page> { new(1, "<!-- image -->"), new(2, "Paid: 12,00 €") };
+        Assert.False(ReaderFailure.IsFailure(partlyScanned));
     }
 }

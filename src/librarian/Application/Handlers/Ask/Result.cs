@@ -1,7 +1,6 @@
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Application.Domain;
 
 namespace Application.Handlers.Ask;
 
@@ -47,8 +46,6 @@ public enum AskStatus
     [JsonPropertyName("found")] Found,
 }
 
-public sealed class AskFailedException(string message) : DomainException(message);
-
 public sealed record AskResult(
     string Id,
     string Question,
@@ -73,8 +70,7 @@ public sealed record AskedSource(
     [property: JsonPropertyName("section_id")] long? SectionId,
     [property: JsonPropertyName("quote")] string? Quote,
     [property: JsonPropertyName("section_chars")] int? SectionChars,
-    [property: JsonPropertyName("document_chars")] int? DocumentChars,
-    [property: JsonPropertyName("file")] string? File);
+    [property: JsonPropertyName("document_chars")] int? DocumentChars);
 
 public sealed record AskedHit(
     [property: JsonPropertyName("section_id")] long SectionId,

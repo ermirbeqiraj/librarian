@@ -7,8 +7,7 @@ public sealed record SectionPull(
     string? Heading,
     int Position,
     int Of,
-    string Text,
-    string? File);
+    string Text);
 
 public sealed record DocumentCard(
     long DocumentId,
@@ -16,8 +15,7 @@ public sealed record DocumentCard(
     string Description,
     CardValidity? Validity,
     int DocumentChars,
-    List<CardSection> Sections,
-    string? File);
+    List<CardSection> Sections);
 
 public sealed record CardValidity(string? From, string? To, string? AsWritten);
 

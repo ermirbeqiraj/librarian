@@ -75,5 +75,5 @@ public sealed class MatchingTests
     }
 
     private static AskedSource Source(string quote)
-        => new(1, 1, "bill", null, 1, quote, 843, 5210, null);
+        => new(1, 1, "bill", null, 1, quote, 843, 5210);
 }

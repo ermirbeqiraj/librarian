@@ -14,7 +14,7 @@ internal sealed class GetSectionTool(ServeHandler serve)
         section_id a citation or a document map carries.
 
         The answer: the section's heading, its position of the document's sections, the document_id and kind it
-        belongs to, the text itself, and the file link to the original document.
+        belongs to, and the text itself.
 
         Plain reading: no ask spent, nothing trimmed, no markers.
         """)]
@@ -29,6 +29,6 @@ internal sealed class GetSectionTool(ServeHandler serve)
             ? Results.Error($"No section with section_id {id}.")
             : Results.Answer(new GetSectionResponse(
                 pull.SectionId, pull.DocumentId, pull.Kind, pull.Heading,
-                pull.Position, pull.Of, pull.Text, pull.File));
+                pull.Position, pull.Of, pull.Text));
     }
 }
