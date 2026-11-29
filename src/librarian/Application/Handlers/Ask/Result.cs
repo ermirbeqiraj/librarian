@@ -30,6 +30,7 @@ public static class JsonArray
 [JsonSerializable(typeof(AskedSource))]
 [JsonSerializable(typeof(AskedHit))]
 [JsonSerializable(typeof(AskedSeen))]
+[JsonSerializable(typeof(AskedSectionError))]
 [JsonSerializable(typeof(SubmittedValue))]
 [JsonSerializable(typeof(SubmittedSource))]
 [JsonSerializable(typeof(Ports.Ask.SqlResult))]
@@ -44,6 +45,25 @@ public enum AskStatus
     [JsonPropertyName("not_found")] NotFound,
     [JsonPropertyName("partial")] Partial,
     [JsonPropertyName("found")] Found,
+}
+
+public static class AskStatuses
+{
+    public static AskStatus StatusOf(string status) => status switch
+    {
+        "found" => AskStatus.Found,
+        "partial" => AskStatus.Partial,
+        "not_found" => AskStatus.NotFound,
+        _ => throw new ArgumentException($"The status '{status}' is not one of found, partial, not_found."),
+    };
+
+    public static string Wire(AskStatus status) => status switch
+    {
+        AskStatus.Found => "found",
+        AskStatus.Partial => "partial",
+        AskStatus.NotFound => "not_found",
+        _ => throw new InvalidOperationException($"The status {status} has no wire name."),
+    };
 }
 
 public sealed record AskResult(
@@ -88,6 +108,9 @@ public sealed record Validity(
 public sealed record AskedSeen(
     [property: JsonPropertyName("section_id")] long SectionId,
     [property: JsonPropertyName("already_returned")] bool AlreadyReturned);
+
+public sealed record AskedSectionError(
+    [property: JsonPropertyName("error")] string Error);
 
 public sealed record Submitted(
     string Question,

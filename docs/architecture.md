@@ -57,8 +57,27 @@ inbox ──► read ──► extract ──► store ──► Postgres ◄─
   budget under a `kind — issuer — description` prefix, and a table over the budget splits by
   rows with its header repeated (`Chunker.cs`). TEI embeds; one `SaveChanges` writes document,
   fields, sections, chunks.
-- **Ask** — `Ask/Handler.cs` + `Retrieve/`: the agent narrows with the card, matches on chunks
-  and reads sections; the fields filter, the text answers.
+- **Ask** — outside the document's path: [its own journey](#an-asks-journey).
+
+## An ask's journey
+
+The Api host serves the ask over MCP. The agent answers no one: it returns a dossier — `status`,
+`values`, `sources` with verbatim quotes — and the calling agent writes the answer from it.
+Its instructions carry the library overview and the database schema, so it starts informed.
+The rules live in `Ask/`:
+
+```
+question ──► refine ──► [ think ──► one tool ──► read ] × rounds ──► submit ──► the asks row
+```
+
+- **Refine** — one call turns the question into itself plus sub-queries, each with its period.
+- **The loop** — one tool per round, every result stays in the conversation, a section returns
+  once. The tools: `sql`, `keyword_search` and `vector_search` (a window around the match),
+  `get_section` (a section whole). The card narrows, the section text answers, a missing field
+  is never evidence. The rounds are the cost: each is a model call, the tools take milliseconds.
+- **Submit** — the only way out: `status` says how complete the evidence is, never the verdict;
+  the values verbatim, every source with its quote.
+- **The record** — the `asks` row; the dossier goes back over MCP to the caller.
 
 ## Domain
 
