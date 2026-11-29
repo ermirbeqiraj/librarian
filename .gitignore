@@ -1,21 +1,7 @@
-.env
-
-# The per-machine agent companion to AGENTS.md, untracked: where a machine keeps its private
-# pointers (planning side, local conventions) and its notes on how it develops — methodology,
-# not product. Local to each machine; never commit it.
 AGENTS.local.md
-
-# .NET build output
-src/librarian/**/bin/
-src/librarian/**/obj/
-src/tests/**/bin/
-src/tests/**/obj/
-
-# The per-machine development overlay: its own absolute paths, ports and secrets for the
-# Development environment. Never in Git, and the .dockerignore keeps it out of the image too —
-# a published app carries appsettings.json only; every machine difference rides the environment.
 appsettings.Development.json
 
-# Per-machine task notes. The repo is public and the plan lives on the private side (AGENTS.md),
-# so this directory exists locally but is never committed.
+bin/
+obj/
+
 /tasks/
