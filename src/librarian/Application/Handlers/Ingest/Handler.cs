@@ -86,9 +86,9 @@ public sealed class IngestHandler(
         try
         {
             var pages = await doclingReader.ReadAsync(file.Path, cancellationToken);
-            if (!ReaderFailure.IsFailure(pages, ingestOptions.Ocr.MinCharsPerPage))
+            if (!ReaderFailure.IsFailure(pages))
                 return new Read(pages, ReadBy.Docling);
-            logger.LogWarning("Docling read too little of {File}", file.Name);
+            logger.LogWarning("Docling read nothing of {File}", file.Name);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

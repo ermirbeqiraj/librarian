@@ -7,7 +7,6 @@ public sealed class AskOptions
     public string ReasoningEffort { get; set; } = null!;
     public int MaxRounds { get; set; }
     public string Instructions { get; set; } = null!;
-    public string? FileUrl { get; set; }
     public int TimeoutSeconds { get; set; } = 480;
 
     public void Validate()
@@ -20,8 +19,6 @@ public sealed class AskOptions
             throw new InvalidOperationException("Ask:MaxRounds is not set.");
         Validation.InstructionFileName("Ask", Instructions);        if (TimeoutSeconds < 1)
             throw new InvalidOperationException("Ask:TimeoutSeconds must be at least 1 second.");
-        if (FileUrl is not null && !FileUrl.Contains("{path}"))
-            throw new InvalidOperationException("Ask:FileUrl must hold '{path}' where the file's path goes, or stay unset.");
     }
 }
 

@@ -7,7 +7,6 @@ using Api.Mcp.Ask;
 using Api.Mcp.GetDocument;
 using Api.Mcp.GetSection;
 using Api.Mcp.Library;
-using Application.Domain;
 using Application.Handlers.Ask;
 using Application.Handlers.Ingest;
 using Application.Handlers.Retrieve;
@@ -92,17 +91,6 @@ public static class ProgramExtensions
     private static IServiceCollection AddMcp(IServiceCollection services, LibrarianOptions paths)
     {
         services.AddMcpServer(options => options.ServerInstructions = Mcp.ToolText.ServerInstructions(paths))
-            .WithRequestFilters(filters => filters.AddCallToolFilter(next => async (request, cancellationToken) =>
-            {
-                try
-                {
-                    return await next(request, cancellationToken);
-                }
-                catch (DomainException ex)
-                {
-                    return Mcp.Results.Error(ex.Message);
-                }
-            }))
             .WithHttpTransport()
             .WithTools<AskTool>()
             .WithTools<GetSectionTool>()
