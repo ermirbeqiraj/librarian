@@ -148,11 +148,13 @@ Roles, grants, extensions: SQL in `infra/postgres/` (`vector`, `unaccent` and �
 `sql` tool — the `librarian_reader` role, read-only with a statement timeout, run by hand after
 the first ingest start, since its grants name real tables — they come from there, not from a migration).
 
-The ask's own storage is the asks row, kept 15 days by a worker in the Api host — part of the
-Api host, not the library: write access to the library stays with Ingest alone, and the reader
+The asks row is the ask's record — question, refined queries, the answer — kept 15 days by a
+worker in the Api host; failures log at Error and are stored nowhere. Part of the Api host, not
+the library: write access to the library stays with Ingest alone, and the reader
 role feeds only the ask's `sql` tool. The ask's spans are telemetry, not storage: every host
 exports them over OTLP to the collector (dashboard live, file archive 30 days), and each trace
-is findable by the `librarian.ask_id` attribute on its root span.
+is findable by the `librarian.ask_id` attribute on its root span. A tool that throws is logged
+by the SDK's global handling at Error with its stack.
 
 ## Branches
 

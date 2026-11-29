@@ -7,5 +7,4 @@ internal sealed record GetSectionResponse(
     string? Heading,
     int Position,
     int Of,
-    string Text,
-    string? File);
+    string Text);

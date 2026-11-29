@@ -2,7 +2,6 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
 using Application.Domain;
-using Application.Handlers.Ingest;
 using Application.Handlers.Retrieve;
 using Application.Ports.Ask;
 using Application.Ports.Retrieve;
@@ -32,7 +31,6 @@ public sealed class AskHandler(
     SectionSearch sectionSearch,
     [FromKeyedServices("askAgent")] AIAgent agent,
     IAskRunOptionsFactory runOptionsFactory,
-    LibrarianOptions paths,
     AskOptions options)
 {
     public const int Limit = 10;
@@ -49,40 +47,18 @@ public sealed class AskHandler(
         using var activity = AskTrace.Source.StartActivity();
 
         activity?.SetTag(AskTrace.AskId, id);
-        Domain.Ask? row = null;
 
-        try
-        {
-            var refined = await refiner.RefineAsync(question, DateOnly.FromDateTime(DateTime.Now), cancellationToken);
-            row = Domain.Ask.Create(id, question, JsonSerializer.Serialize(refined, RefineJson.Options), DateTime.UtcNow);
-            db.Asks.Add(row);
-            await db.SaveChangesAsync(cancellationToken);
-            var submitted = await RunAsync(id, refined, ct);
-            var result = await LinkAsync(submitted, ct);
-            row.MarkCompleted(Wire(result.Status), JsonSerializer.Serialize(result, AskJson.Options), DateTime.UtcNow);
-            await db.SaveChangesAsync(cancellationToken);
-            logger.LogInformation("Ask {AskId} completed: {Status}, {Values} value(s), {Sources} source(s)",
-                id, result.Status, result.Values.Count, result.Sources.Count);
-            return result with { CompletedAt = row.CompletedAt };
-        }
-        catch (OperationCanceledException) when (bounded.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
-        {
-            await MarkFailedAsync(row, $"The ask timed out after {options.TimeoutSeconds}s.");
-            throw new AskFailedException($"The ask {id} timed out after {options.TimeoutSeconds}s.");
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            await MarkFailedAsync(row, ex.Message);
-            throw new AskFailedException($"The ask {id} failed: {ex.Message}");
-        }
-    }
-
-    private async Task MarkFailedAsync(Domain.Ask? row, string error)
-    {
-        if (row is null)
-            return;
-        row.MarkFailed(error, DateTime.UtcNow);
-        await db.SaveChangesAsync(CancellationToken.None);
+        var refined = await refiner.RefineAsync(question, DateOnly.FromDateTime(DateTime.Now), cancellationToken);
+        var row = Domain.Ask.Create(id, question, JsonSerializer.Serialize(refined, RefineJson.Options), DateTime.UtcNow);
+        db.Asks.Add(row);
+        await db.SaveChangesAsync(cancellationToken);
+        var submitted = await RunAsync(id, refined, ct);
+        var result = await LinkAsync(submitted, ct);
+        row.MarkCompleted(JsonSerializer.Serialize(result, AskJson.Options), DateTime.UtcNow);
+        await db.SaveChangesAsync(cancellationToken);
+        logger.LogInformation("Ask {AskId} completed: {Status}, {Values} value(s), {Sources} source(s)",
+            id, result.Status, result.Values.Count, result.Sources.Count);
+        return result with { CompletedAt = row.CompletedAt };
     }
 
     private async Task<(string Id, Submitted Submitted)> RunAsync(string id, Refined refined, CancellationToken ct)
@@ -187,9 +163,6 @@ public sealed class AskHandler(
             .Select(source => source.SectionId!.Value)
             .Distinct()
             .ToList();
-        var files = await db.Ingestions
-            .Where(i => i.DocumentId != null && documentIds.Contains(i.DocumentId.Value))
-            .ToDictionaryAsync(i => i.DocumentId!.Value, i => i.FileName, cancellationToken);
         var sectionChars = await db.Set<Section>()
             .Where(s => sectionIds.Contains(s.Id))
             .ToDictionaryAsync(s => s.Id, s => s.Text.Length, cancellationToken);
@@ -201,9 +174,6 @@ public sealed class AskHandler(
         var sources = new List<AskedSource>();
         foreach (var source in submitted.Sources)
         {
-            var file = (string?)null;
-            if (options.FileUrl is not null && files.TryGetValue(source.DocumentId, out var name))
-                file = options.FileUrl.Replace("{path}", Uri.EscapeDataString(Path.Combine(paths.ProcessedPath, name)));
             int? sectionSize = null, documentSize = null;
             if (source.SectionId is { } id)
             {
@@ -218,8 +188,7 @@ public sealed class AskHandler(
                 source.SectionId,
                 source.Quote,
                 sectionSize,
-                documentSize,
-                file));
+                documentSize));
         }
         return new AskResult(
             run.Id,

@@ -38,10 +38,6 @@ namespace Adapters.Postgres.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
-                    b.Property<string>("Error")
-                        .HasColumnType("text")
-                        .HasColumnName("error");
-
                     b.Property<string>("Question")
                         .IsRequired()
                         .HasColumnType("text")
@@ -55,10 +51,6 @@ namespace Adapters.Postgres.Migrations
                     b.Property<string>("ResultJson")
                         .HasColumnType("jsonb")
                         .HasColumnName("result");
-
-                    b.Property<string>("Status")
-                        .HasColumnType("text")
-                        .HasColumnName("status");
 
                     b.HasKey("Id");
 

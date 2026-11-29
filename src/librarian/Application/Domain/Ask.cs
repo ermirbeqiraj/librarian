@@ -17,26 +17,16 @@ public sealed class Ask
     public string Id { get; private set; } = null!;
     public string Question { get; private set; } = null!;
     public string RefinedJson { get; private set; } = null!;
-    public string? Status { get; private set; }
     public string? ResultJson { get; private set; }
-    public string? Error { get; private set; }
     public DateTime CreatedAt { get; private set; }
     public DateTime? CompletedAt { get; private set; }
 
     public static Ask Create(string id, string question, string refinedJson, DateTime createdAt)
         => new(id, question, refinedJson, createdAt);
 
-    public void MarkCompleted(string status, string resultJson, DateTime at)
+    public void MarkCompleted(string resultJson, DateTime at)
     {
-        Status = status;
         ResultJson = resultJson;
-        CompletedAt = at;
-    }
-
-    public void MarkFailed(string error, DateTime at)
-    {
-        Status = "error";
-        Error = error;
         CompletedAt = at;
     }
 }

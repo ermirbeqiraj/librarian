@@ -1,11 +1,9 @@
 using Application.Domain;
-using Application.Handlers.Ask;
-using Application.Handlers.Ingest;
 using Microsoft.EntityFrameworkCore;
 
 namespace Application.Handlers.Serve;
 
-public sealed class ServeHandler(LibrarianDbContext db, LibrarianOptions paths, AskOptions options)
+public sealed class ServeHandler(LibrarianDbContext db)
 {
     public async Task<SectionPull?> PullAsync(long sectionId, CancellationToken cancellationToken = default)
     {
@@ -23,10 +21,9 @@ public sealed class ServeHandler(LibrarianDbContext db, LibrarianOptions paths, 
             return null;
         var of = await db.Set<Section>().AsNoTracking()
             .CountAsync(s => s.DocumentId == section.DocumentId, cancellationToken);
-        var file = await FileAsync(section.DocumentId, cancellationToken);
         return new SectionPull(
             section.Id, section.DocumentId, document, section.Heading,
-            section.Position + 1, of, section.Text, file);
+            section.Position + 1, of, section.Text);
     }
 
     public async Task<DocumentCard?> CardAsync(long documentId, CancellationToken cancellationToken = default)
@@ -50,8 +47,7 @@ public sealed class ServeHandler(LibrarianDbContext db, LibrarianOptions paths, 
         CardValidity? validity = none
             ? null
             : new(document.ValidityStart, document.ValidityEnd, document.ValidityAsWritten);
-        var file = await FileAsync(documentId, cancellationToken);
-        return new DocumentCard(documentId, document.Kind, document.Description, validity, chars, sections, file);
+        return new DocumentCard(documentId, document.Kind, document.Description, validity, chars, sections);
     }
 
     public async Task<LibraryShelf> ShelfAsync(CancellationToken cancellationToken = default)
@@ -82,19 +78,5 @@ public sealed class ServeHandler(LibrarianDbContext db, LibrarianOptions paths, 
             .ThenByDescending(group => group.Documents)
             .ToList();
         return new LibraryShelf(documents.Count, groups);
-    }
-
-    private async Task<string?> FileAsync(long documentId, CancellationToken cancellationToken)
-    {
-        if (options.FileUrl is null)
-            return null;
-        var name = await db.Ingestions.AsNoTracking()
-            .Where(i => i.DocumentId == documentId)
-            .Select(i => i.FileName)
-            .FirstOrDefaultAsync(cancellationToken);
-        if (name is null)
-            return null;
-        var path = Uri.EscapeDataString(Path.Combine(paths.ProcessedPath, name));
-        return options.FileUrl.Replace("{path}", path);
     }
 }
