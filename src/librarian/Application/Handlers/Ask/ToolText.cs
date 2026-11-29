@@ -5,6 +5,9 @@ public static class ToolText
     public static string Sql()
         => Resource("sql");
 
+    public static string GetSection()
+        => Resource("get_section");
+
     public static string KeywordSearch()
         => Resource("keyword_search");
 

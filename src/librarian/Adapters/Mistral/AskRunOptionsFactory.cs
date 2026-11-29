@@ -27,12 +27,12 @@ public sealed class AskRunOptionsFactory(
         {
             Instructions = await TextAsync(cancellationToken),
             Tools = [submit],
-            ToolMode = ChatToolMode.RequireSpecific(AskHandler.Submit),
+            ToolMode = ChatToolMode.RequireSpecific(AskRun.Submit),
         }, cancellationToken);
         var call = response.Messages
             .SelectMany(message => message.Contents)
             .OfType<FunctionCallContent>()
-            .FirstOrDefault(content => content.Name == AskHandler.Submit && content.CallId is not null);
+            .FirstOrDefault(content => content.Name == AskRun.Submit && content.CallId is not null);
         if (call is null)
             return false;
         await submit.InvokeAsync(new AIFunctionArguments(call.Arguments!), cancellationToken);
