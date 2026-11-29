@@ -10,7 +10,6 @@ public sealed class IngestFileStore : IIngestFileStore
     public IngestFileStore(LibrarianOptions paths)
     {
         _paths = paths;
-        Directory.CreateDirectory(paths.ResultsPath);
         Directory.CreateDirectory(paths.ProcessedPath);
         Directory.CreateDirectory(paths.QuarantinePath);
     }

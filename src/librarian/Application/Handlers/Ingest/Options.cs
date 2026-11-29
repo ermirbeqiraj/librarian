@@ -8,7 +8,6 @@ public sealed class LibrarianOptions
 
     public string InboxPath => Path.Combine(Root, Folders.Inbox);
     public string ProcessedPath => Path.Combine(Root, Folders.Processed);
-    public string ResultsPath => Path.Combine(Root, Folders.Results);
     public string DocumentsPath => Path.Combine(Root, Folders.Documents);
     public string QuarantinePath => Path.Combine(Root, Folders.Quarantine);
     public string InstructionsPath => Path.Combine(Root, "instructions");
@@ -22,7 +21,7 @@ public sealed class LibrarianOptions
         foreach (var (name, folder) in new[]
         {
             ("Inbox", Folders.Inbox), ("Processed", Folders.Processed),
-            ("Results", Folders.Results), ("Documents", Folders.Documents),
+            ("Documents", Folders.Documents),
             ("Quarantine", Folders.Quarantine),
         })
         {
@@ -35,7 +34,6 @@ public sealed class LibrarianOptions
     {
         public string Inbox { get; set; } = null!;
         public string Processed { get; set; } = null!;
-        public string Results { get; set; } = null!;
         public string Documents { get; set; } = null!;
         public string Quarantine { get; set; } = null!;
     }
